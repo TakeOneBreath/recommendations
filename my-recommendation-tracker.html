@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Recommendation Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;1,9..40,300&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #F7F4EF;
+    --surface: #FFFFFF;
+    --surface2: #F0EDE8;
+    --border: rgba(0,0,0,0.08);
+    --border-med: rgba(0,0,0,0.14);
+    --text: #1A1714;
+    --text-secondary: #6B6560;
+    --text-tertiary: #9E9890;
+    --accent: #C8522A;
+    --accent-light: #F5E8E3;
+    --accent-dark: #9E3D1B;
+    --green: #2A7A4B;
+    --green-light: #E3F2EA;
+    --blue: #1D5FA8;
+    --blue-light: #E3EEF9;
+    --gold: #B07D2A;
+    --gold-light: #F5EDD8;
+    --radius: 12px;
+    --radius-sm: 8px;
+    --shadow: 0 2px 12px rgba(0,0,0,0.06);
+    --shadow-lg: 0 8px 32px rgba(0,0,0,0.12);
+    --font-display: 'DM Serif Display', Georgia, serif;
+    --font-body: 'DM Sans', sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: var(--font-body); background: var(--bg); color: var(--text); min-height: 100vh; font-size: 15px; line-height: 1.5; }
+
+  /* ── SETUP SCREEN ── */
+  #setup-screen { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 2rem; }
+  .setup-card { background: var(--surface); border-radius: var(--radius); padding: 2.5rem; max-width: 520px; width: 100%; box-shadow: var(--shadow-lg); }
+  .setup-card h1 { font-family: var(--font-display); font-size: 26px; margin-bottom: 0.4rem; }
+  .setup-subtitle { color: var(--text-secondary); font-size: 14px; margin-bottom: 2rem; line-height: 1.6; }
+  .setup-step { margin-bottom: 1.25rem; }
+  .step-label { font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: .06em; color: var(--text-tertiary); margin-bottom: 5px; }
+  .setup-card input[type="text"], .setup-card input[type="password"] {
+    width: 100%; padding: 9px 12px; border: 1px solid var(--border-med);
+    border-radius: var(--radius-sm); font-family: var(--font-body); font-size: 14px;
+    color: var(--text); background: var(--surface);
+  }
+  .setup-card input:focus { outline: none; border-color: var(--accent); }
+  .setup-hint { font-size: 12px; color: var(--text-tertiary); margin-top: 5px; line-height: 1.5; }
+  .setup-hint a { color: var(--accent); }
+  .setup-error { color: var(--accent); font-size: 13px; margin-top: 10px; display: none; }
+  .setup-actions { display: flex; justify-content: flex-end; margin-top: 1.75rem; }
+
+  /* ── SYNC STATUS BAR ── */
+  #sync-bar {
+    font-size: 12px; display: flex; align-items: center; gap: 6px;
+    padding: 0 2rem; height: 28px;
+    background: var(--surface2); border-bottom: 1px solid var(--border);
+    color: var(--text-tertiary);
+  }
+  #sync-bar .sync-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text-tertiary); flex-shrink: 0; }
+  #sync-bar.synced .sync-dot { background: var(--green); }
+  #sync-bar.syncing .sync-dot { background: var(--gold); animation: pulse .8s infinite; }
+  #sync-bar.error .sync-dot { background: var(--accent); }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+  .sync-sign-out { margin-left: auto; color: var(--text-tertiary); cursor: pointer; font-size: 12px; background: none; border: none; font-family: var(--font-body); }
+  .sync-sign-out:hover { color: var(--accent); }
+
+  /* ── HEADER ── */
+  #app { display: none; min-height: 100vh; }
+  header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 2rem; display: flex; align-items: center; justify-content: space-between; height: 60px; position: sticky; top: 28px; z-index: 100; }
+  .header-left { display: flex; align-items: baseline; gap: 12px; }
+  header h1 { font-family: var(--font-display); font-size: 22px; font-weight: 400; letter-spacing: -0.01em; }
+  .header-counts { font-size: 13px; color: var(--text-tertiary); }
+  .add-btn { background: var(--accent); color: #fff; border: none; border-radius: var(--radius-sm); padding: 8px 18px; font-size: 14px; font-family: var(--font-body); font-weight: 500; cursor: pointer; display: flex; align-items: center; gap: 6px; white-space: nowrap; transition: background .15s; }
+  .add-btn:hover { background: var(--accent-dark); }
+
+  /* ── CONTROLS ── */
+  .main-wrap { max-width: 1100px; margin: 0 auto; padding: 2rem; }
+  .controls { display: flex; align-items: center; gap: 10px; margin-bottom: 1.5rem; flex-wrap: wrap; }
+  .filter-pills { display: flex; gap: 6px; flex-wrap: wrap; flex: 1; }
+  .pill { background: var(--surface); border: 1px solid var(--border-med); border-radius: 20px; padding: 5px 14px; font-size: 13px; cursor: pointer; color: var(--text-secondary); font-family: var(--font-body); transition: all .15s; white-space: nowrap; }
+  .pill:hover { border-color: var(--accent); color: var(--accent); }
+  .pill.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .controls-right { display: flex; gap: 8px; align-items: center; }
+  select.sort-sel { background: var(--surface); border: 1px solid var(--border-med); border-radius: var(--radius-sm); padding: 6px 10px; font-size: 13px; font-family: var(--font-body); color: var(--text); cursor: pointer; }
+  .toggle-done { background: var(--surface); border: 1px solid var(--border-med); border-radius: var(--radius-sm); padding: 6px 12px; font-size: 13px; font-family: var(--font-body); color: var(--text-secondary); cursor: pointer; display: flex; align-items: center; gap: 5px; white-space: nowrap; }
+  .toggle-done.active { background: var(--green-light); border-color: var(--green); color: var(--green); }
+
+  /* ── GRID ── */
+  .rec-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1rem; }
+
+  /* ── CARD ── */
+  .rec-card { background: var(--surface); border-radius: var(--radius); border: 1px solid var(--border); overflow: hidden; display: flex; flex-direction: column; transition: box-shadow .2s, opacity .2s; position: relative; }
+  .rec-card:hover { box-shadow: var(--shadow); }
+  .rec-card.is-done { opacity: 0.55; }
+  .card-image { width: 100%; height: 180px; object-fit: cover; display: block; background: var(--surface2); }
+  .card-image-placeholder { width: 100%; height: 180px; display: flex; align-items: center; justify-content: center; font-size: 48px; background: var(--surface2); cursor: pointer; position: relative; }
+  .card-image-placeholder:hover::after { content: 'Click to upload image'; position: absolute; bottom: 0; left: 0; right: 0; background: rgba(0,0,0,0.5); color: #fff; font-size: 12px; font-family: var(--font-body); text-align: center; padding: 6px; }
+  .card-img-wrap { position: relative; }
+  .card-img-wrap .upload-overlay { position: absolute; inset: 0; cursor: pointer; display: flex; align-items: flex-end; transition: background .2s; }
+  .card-img-wrap:hover .upload-overlay { background: rgba(0,0,0,0.22); }
+  .upload-overlay span { display: none; color: #fff; font-size: 12px; padding: 6px; width: 100%; text-align: center; background: rgba(0,0,0,0.4); }
+  .card-img-wrap:hover .upload-overlay span { display: block; }
+  .card-body { padding: 1rem 1.1rem; flex: 1; display: flex; flex-direction: column; gap: 6px; }
+  .card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+  .card-title { font-family: var(--font-display); font-size: 18px; font-weight: 400; line-height: 1.25; color: var(--text); }
+  .card-sub { font-size: 13px; color: var(--text-secondary); }
+  .card-type-badge { font-size: 10px; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; padding: 3px 8px; border-radius: 10px; white-space: nowrap; flex-shrink: 0; }
+  .badge-book { background: var(--gold-light); color: var(--gold); }
+  .badge-film { background: var(--blue-light); color: var(--blue); }
+  .badge-tv { background: var(--blue-light); color: var(--blue); }
+  .badge-food { background: var(--green-light); color: var(--green); }
+  .badge-travel { background: var(--accent-light); color: var(--accent); }
+  .badge-music { background: #F0E8F5; color: #7A3FA8; }
+  .badge-other { background: var(--surface2); color: var(--text-secondary); }
+  .card-from { font-size: 12px; color: var(--text-tertiary); }
+  .rating-badge { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; font-weight: 500; padding: 2px 7px; border-radius: 6px; background: var(--gold-light); color: var(--gold); }
+  .streaming-badges { display: flex; gap: 4px; flex-wrap: wrap; }
+  .streaming-badge { font-size: 11px; padding: 2px 7px; border-radius: 6px; font-weight: 500; background: var(--blue-light); color: var(--blue); }
+  .kobo-link { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; color: var(--accent); text-decoration: none; padding: 2px 7px; border-radius: 6px; background: var(--accent-light); font-weight: 500; }
+  .kobo-link:hover { background: var(--accent); color: #fff; }
+  .spotify-link { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; color: #1DB954; text-decoration: none; padding: 2px 7px; border-radius: 6px; background: #E8F8EE; font-weight: 500; }
+  .card-notes { font-size: 13px; color: var(--text-secondary); line-height: 1.55; }
+  .card-tags { display: flex; gap: 5px; flex-wrap: wrap; }
+  .tag { font-size: 11px; padding: 2px 8px; border-radius: 8px; background: var(--surface2); color: var(--text-tertiary); }
+  .card-footer { display: flex; align-items: center; justify-content: space-between; padding: 8px 1.1rem; border-top: 1px solid var(--border); background: var(--surface2); }
+  .card-date { font-size: 11px; color: var(--text-tertiary); }
+  .card-actions { display: flex; gap: 2px; }
+  .icon-btn { background: none; border: none; cursor: pointer; color: var(--text-tertiary); padding: 5px; border-radius: 6px; transition: color .15s, background .15s; display: flex; align-items: center; }
+  .icon-btn:hover { color: var(--text); background: var(--border); }
+  .icon-btn.done-active { color: var(--green); }
+  .icon-btn.del-btn:hover { color: var(--accent); background: var(--accent-light); }
+  .icon-btn svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .done-stamp { position: absolute; top: 10px; right: 10px; background: var(--green); color: #fff; font-size: 10px; font-weight: 500; letter-spacing: .05em; text-transform: uppercase; padding: 3px 8px; border-radius: 8px; }
+  .fetching-bar { font-size: 12px; color: var(--text-tertiary); display: flex; align-items: center; gap: 5px; padding: 5px 1.1rem; background: var(--surface2); border-top: 1px solid var(--border); }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .spin { display: inline-block; animation: spin .8s linear infinite; }
+  .extras-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+
+  /* ── EMPTY ── */
+  .empty { text-align: center; padding: 4rem 2rem; color: var(--text-tertiary); grid-column: 1/-1; }
+  .empty-icon { font-size: 40px; margin-bottom: 1rem; }
+  .empty h3 { font-family: var(--font-display); font-size: 20px; color: var(--text-secondary); margin-bottom: 0.5rem; }
+  .empty p { font-size: 14px; line-height: 1.6; }
+
+  /* ── MODALS ── */
+  .modal-overlay { position: fixed; inset: 0; background: rgba(26,23,20,0.55); display: flex; align-items: center; justify-content: center; z-index: 1000; padding: 1rem; opacity: 0; pointer-events: none; transition: opacity .2s; }
+  .modal-overlay.open { opacity: 1; pointer-events: all; }
+  .modal { background: var(--surface); border-radius: var(--radius); padding: 2rem; max-width: 560px; width: 100%; max-height: 90vh; overflow-y: auto; box-shadow: var(--shadow-lg); transform: translateY(12px); transition: transform .2s; }
+  .modal-overlay.open .modal { transform: translateY(0); }
+  .modal-header { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 1.5rem; }
+  .modal-header h2 { font-family: var(--font-display); font-size: 22px; font-weight: 400; }
+  .modal-close { background: none; border: none; cursor: pointer; color: var(--text-tertiary); font-size: 20px; padding: 2px; line-height: 1; }
+  .modal-close:hover { color: var(--text); }
+  .form-group { margin-bottom: 1rem; }
+  .form-group label { display: block; font-size: 11px; font-weight: 500; color: var(--text-secondary); letter-spacing: .05em; text-transform: uppercase; margin-bottom: 5px; }
+  .form-group input, .form-group select, .form-group textarea { width: 100%; padding: 9px 12px; border: 1px solid var(--border-med); border-radius: var(--radius-sm); font-family: var(--font-body); font-size: 14px; color: var(--text); background: var(--surface); transition: border-color .15s; }
+  .form-group input:focus, .form-group select:focus, .form-group textarea:focus { outline: none; border-color: var(--accent); }
+  .form-group textarea { resize: vertical; min-height: 80px; }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 1.5rem; }
+  .btn-primary { background: var(--accent); color: #fff; border: none; border-radius: var(--radius-sm); padding: 9px 20px; font-size: 14px; font-family: var(--font-body); font-weight: 500; cursor: pointer; transition: background .15s; }
+  .btn-primary:hover { background: var(--accent-dark); }
+  .btn-secondary { background: transparent; color: var(--text-secondary); border: 1px solid var(--border-med); border-radius: var(--radius-sm); padding: 9px 16px; font-size: 14px; font-family: var(--font-body); cursor: pointer; }
+  .btn-secondary:hover { background: var(--surface2); }
+  .completed-desc { font-size: 14px; color: var(--text-secondary); margin-bottom: 1.5rem; line-height: 1.6; }
+
+  input[type="file"] { display: none; }
+
+  @media (max-width: 600px) {
+    .main-wrap { padding: 1rem; }
+    header { padding: 0 1rem; top: 28px; }
+    #sync-bar { padding: 0 1rem; }
+    .form-row { grid-template-columns: 1fr; }
+    header h1 { font-size: 18px; }
+    .controls { flex-direction: column; align-items: flex-start; }
+    .controls-right { width: 100%; justify-content: flex-end; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ── SETUP SCREEN ── -->
+<div id="setup-screen">
+  <div class="setup-card">
+    <h1>My Recommendation Tracker</h1>
+    <p class="setup-subtitle">Enter your API keys to get started. These are saved in your browser and never leave your device.</p>
+
+    <div class="setup-step">
+      <div class="step-label">Anthropic API Key</div>
+      <input type="password" id="s-anthropic" placeholder="sk-ant-..." />
+      <div class="setup-hint">Powers automatic image & data lookup. Get one at <a href="https://console.anthropic.com" target="_blank">console.anthropic.com</a></div>
+    </div>
+
+    <div class="setup-step">
+      <div class="step-label">Google Client ID</div>
+      <input type="text" id="s-gclient" placeholder="XXXXXXXXXX.apps.googleusercontent.com" />
+      <div class="setup-hint">For syncing across devices via Google Drive. <a href="#" onclick="showGdriveHelp(); return false;">How to get this →</a></div>
+    </div>
+
+    <div class="setup-error" id="setup-error">Please enter a valid Anthropic API key (starts with sk-ant-)</div>
+    <div class="modal-actions" style="margin-top:1.5rem; justify-content:flex-end; display:flex; gap:8px">
+      <button class="btn-secondary" onclick="startWithoutDrive()">Skip Drive sync for now</button>
+      <button class="btn-primary" onclick="startWithDrive()">Connect &amp; start</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── GDRIVE HELP MODAL ── -->
+<div class="modal-overlay" id="gdrive-help-modal" onclick="closeFormIfOutside(event)">
+  <div class="modal" style="max-width:600px">
+    <div class="modal-header">
+      <h2>Setting up Google Drive sync</h2>
+      <button class="modal-close" onclick="closeModal('gdrive-help-modal')">✕</button>
+    </div>
+    <div style="font-size:14px; color:var(--text-secondary); line-height:1.8">
+      <p style="margin-bottom:1rem">Follow these steps once. It takes about 10 minutes.</p>
+      <ol style="padding-left:1.25rem; display:flex; flex-direction:column; gap:10px">
+        <li>Go to <a href="https://console.cloud.google.com" target="_blank" style="color:var(--accent)">console.cloud.google.com</a> and sign in.</li>
+        <li>Click <strong>Select a project</strong> → <strong>New Project</strong>. Name it anything (e.g. "Rec Tracker") and click <strong>Create</strong>.</li>
+        <li>In the left menu go to <strong>APIs &amp; Services → Library</strong>. Search for <strong>Google Drive API</strong> and click <strong>Enable</strong>.</li>
+        <li>Go to <strong>APIs &amp; Services → OAuth consent screen</strong>. Choose <strong>External</strong>, click Create. Fill in App name (anything), your email for support and developer contact. Click <strong>Save and Continue</strong> through all steps.</li>
+        <li>Go to <strong>APIs &amp; Services → Credentials</strong>. Click <strong>+ Create Credentials → OAuth client ID</strong>.</li>
+        <li>Choose <strong>Web application</strong>. Under <strong>Authorised JavaScript origins</strong> add: <code style="background:var(--surface2);padding:2px 6px;border-radius:4px">https://YOUR-USERNAME.github.io</code> (and <code style="background:var(--surface2);padding:2px 6px;border-radius:4px">http://localhost</code> if testing locally).</li>
+        <li>Click <strong>Create</strong>. Copy the <strong>Client ID</strong> and paste it into the setup screen.</li>
+      </ol>
+      <p style="margin-top:1rem; font-size:13px; color:var(--text-tertiary)">Your data is saved as a single file called <code style="background:var(--surface2);padding:1px 5px;border-radius:3px">recommendations.json</code> in your Google Drive. Only this app can read it.</p>
+    </div>
+    <div class="modal-actions"><button class="btn-primary" onclick="closeModal('gdrive-help-modal')">Got it</button></div>
+  </div>
+</div>
+
+<!-- ── MAIN APP ── -->
+<div id="app">
+  <div id="sync-bar">
+    <div class="sync-dot"></div>
+    <span id="sync-label">Not connected to Drive</span>
+    <button class="sync-sign-out" onclick="signOut()">Sign out</button>
+  </div>
+  <header>
+    <div class="header-left">
+      <h1>My Recommendation Tracker</h1>
+      <span class="header-counts" id="header-counts"></span>
+    </div>
+    <button class="add-btn" onclick="openAddModal()">
+      <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" fill="none" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      Add recommendation
+    </button>
+  </header>
+
+  <div class="main-wrap">
+    <div class="controls">
+      <div class="filter-pills" id="type-pills"></div>
+      <div class="controls-right">
+        <button class="toggle-done" id="show-done-btn" onclick="toggleShowDone()">
+          <svg viewBox="0 0 24 24" width="12" height="12" stroke="currentColor" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
+          Show completed
+        </button>
+        <select class="sort-sel" id="sort-sel" onchange="renderCards()">
+          <option value="newest">Newest first</option>
+          <option value="oldest">Oldest first</option>
+          <option value="az">A – Z</option>
+          <option value="type">By type</option>
+        </select>
+      </div>
+    </div>
+    <div class="rec-grid" id="rec-grid"></div>
+  </div>
+</div>
+
+<!-- ── ADD / EDIT MODAL ── -->
+<div class="modal-overlay" id="form-modal" onclick="closeFormIfOutside(event)">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="form-title">Add recommendation</h2>
+      <button class="modal-close" onclick="closeModal('form-modal')">✕</button>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Type</label>
+        <select id="f-type" onchange="onTypeChange()">
+          <option value="book">📚 Book</option>
+          <option value="film">🎬 Film</option>
+          <option value="tv">📺 TV Show</option>
+          <option value="food">🍽️ Food &amp; Drink</option>
+          <option value="travel">📍 Travel</option>
+          <option value="music">🎵 Music</option>
+          <option value="other">✨ Other</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Title / Name</label>
+        <input type="text" id="f-title" placeholder="e.g. The Bear" />
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label id="f-sub-label">Author / Director / Location</label>
+        <input type="text" id="f-sub" placeholder="optional" />
+      </div>
+      <div class="form-group">
+        <label>Recommended by</label>
+        <input type="text" id="f-by" placeholder="e.g. Sarah" />
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Tags (comma-separated)</label>
+      <input type="text" id="f-tags" placeholder="e.g. thriller, cosy, date night" />
+    </div>
+    <div class="form-group">
+      <label>Notes</label>
+      <textarea id="f-notes" placeholder="Why it was recommended, anything to remember..."></textarea>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-secondary" onclick="closeModal('form-modal')">Cancel</button>
+      <button class="btn-primary" id="form-save-btn" onclick="saveRec()">Save &amp; fetch details</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── COMPLETED MODAL ── -->
+<div class="modal-overlay" id="done-modal" onclick="closeFormIfOutside(event)">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>Mark as completed</h2>
+      <button class="modal-close" onclick="closeModal('done-modal')">✕</button>
+    </div>
+    <p class="completed-desc" id="done-desc"></p>
+    <div class="form-group">
+      <label>Date completed</label>
+      <input type="date" id="c-date" />
+    </div>
+    <div class="form-group">
+      <label>Your thoughts</label>
+      <textarea id="c-notes" placeholder="What did you think? Would you recommend it?"></textarea>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-secondary" onclick="closeModal('done-modal')">Cancel</button>
+      <button class="btn-primary" onclick="confirmDone()">Mark as done</button>
+    </div>
+  </div>
+</div>
+
+<input type="file" id="img-upload" accept="image/*" onchange="handleImgUpload(event)" />
+
+<!-- Google Identity Services -->
+<script src="https://accounts.google.com/gsi/client" async></script>
+
+<script>
+// ── CONFIG & STATE ────────────────────────────────────────────────────────────
+const DRIVE_FILE_NAME = 'recommendations.json';
+const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
+const TYPES = [
+  {k:'all',label:'All'},{k:'book',label:'📚 Books'},{k:'film',label:'🎬 Films'},
+  {k:'tv',label:'📺 TV'},{k:'food',label:'🍽️ Food & Drink'},{k:'travel',label:'📍 Travel'},
+  {k:'music',label:'🎵 Music'},{k:'other',label:'✨ Other'}
+];
+const EMOJI = {book:'📚',film:'🎬',tv:'📺',food:'🍽️',travel:'📍',music:'🎵',other:'✨'};
+const SUB_LABELS = {book:'Author',film:'Director',tv:'Creator / Network',food:'Location / Suburb',travel:'Country / Region',music:'Artist / Album',other:'Detail'};
+const TYPE_LABELS = {book:'Book',film:'Film',tv:'TV Show',food:'Food & Drink',travel:'Travel',music:'Music',other:'Other'};
+
+let recs = [];
+let filterType = 'all';
+let showDone = false;
+let editingId = null;
+let completingId = null;
+let uploadingId = null;
+let anthropicKey = '';
+let googleClientId = '';
+let driveToken = '';
+let driveFileId = '';
+let syncTimeout = null;
+let usingDrive = false;
+
+// ── INIT ──────────────────────────────────────────────────────────────────────
+function init() {
+  anthropicKey = localStorage.getItem('anthropic_key') || '';
+  googleClientId = localStorage.getItem('google_client_id') || '';
+  usingDrive = localStorage.getItem('using_drive') === 'true';
+  if (anthropicKey) {
+    if (usingDrive && googleClientId) {
+      showApp();
+      initGoogleDrive();
+    } else {
+      showApp();
+      loadLocal();
+    }
+  }
+}
+
+// ── SETUP ─────────────────────────────────────────────────────────────────────
+function showGdriveHelp() { openModal('gdrive-help-modal'); }
+
+function startWithoutDrive() {
+  const ak = document.getElementById('s-anthropic').value.trim();
+  if (!ak.startsWith('sk-ant-')) { document.getElementById('setup-error').style.display='block'; return; }
+  anthropicKey = ak;
+  localStorage.setItem('anthropic_key', ak);
+  localStorage.setItem('using_drive', 'false');
+  usingDrive = false;
+  showApp();
+  loadLocal();
+}
+
+function startWithDrive() {
+  const ak = document.getElementById('s-anthropic').value.trim();
+  const gk = document.getElementById('s-gclient').value.trim();
+  if (!ak.startsWith('sk-ant-')) { document.getElementById('setup-error').style.display='block'; return; }
+  anthropicKey = ak;
+  googleClientId = gk;
+  localStorage.setItem('anthropic_key', ak);
+  localStorage.setItem('google_client_id', gk);
+  localStorage.setItem('using_drive', 'true');
+  usingDrive = true;
+  showApp();
+  initGoogleDrive();
+}
+
+function showApp() {
+  document.getElementById('setup-screen').style.display = 'none';
+  document.getElementById('app').style.display = 'block';
+  buildTypePills();
+  renderCards();
+}
+
+function signOut() {
+  if (!confirm('Sign out and return to setup screen?')) return;
+  localStorage.removeItem('anthropic_key');
+  localStorage.removeItem('google_client_id');
+  localStorage.removeItem('using_drive');
+  location.reload();
+}
+
+// ── GOOGLE DRIVE ──────────────────────────────────────────────────────────────
+function initGoogleDrive() {
+  if (!googleClientId) { setSyncStatus('no-drive', 'No Google Client ID set'); loadLocal(); return; }
+  setSyncStatus('syncing', 'Connecting to Google Drive…');
+  // Poll until GIS library is loaded
+  const poll = setInterval(() => {
+    if (window.google && window.google.accounts) {
+      clearInterval(poll);
+      requestDriveToken();
+    }
+  }, 200);
+  setTimeout(() => clearInterval(poll), 10000);
+}
+
+function requestDriveToken() {
+  const client = google.accounts.oauth2.initTokenClient({
+    client_id: googleClientId,
+    scope: DRIVE_SCOPE,
+    callback: (resp) => {
+      if (resp.error) { setSyncStatus('error', 'Drive auth failed — using local storage'); loadLocal(); return; }
+      driveToken = resp.access_token;
+      setSyncStatus('syncing', 'Loading from Drive…');
+      loadFromDrive();
+    }
+  });
+  client.requestAccessToken({ prompt: '' });
+}
+
+async function loadFromDrive() {
+  try {
+    // Search for existing file in appDataFolder
+    const searchRes = await fetch(
+      `https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=name='${DRIVE_FILE_NAME}'&fields=files(id,name)`,
+      { headers: { Authorization: `Bearer ${driveToken}` } }
+    );
+    const searchData = await searchRes.json();
+    if (searchData.files && searchData.files.length > 0) {
+      driveFileId = searchData.files[0].id;
+      const contentRes = await fetch(
+        `https://www.googleapis.com/drive/v3/files/${driveFileId}?alt=media`,
+        { headers: { Authorization: `Bearer ${driveToken}` } }
+      );
+      const data = await contentRes.json();
+      recs = Array.isArray(data) ? data : [];
+    } else {
+      // No file yet — start fresh
+      recs = [];
+      await saveToDrive();
+    }
+    setSyncStatus('synced', 'Synced with Google Drive');
+    renderCards();
+  } catch (e) {
+    console.error('Drive load error:', e);
+    setSyncStatus('error', 'Drive error — using local storage');
+    loadLocal();
+  }
+}
+
+async function saveToDrive() {
+  if (!driveToken) { saveLocal(); return; }
+  setSyncStatus('syncing', 'Saving to Drive…');
+  try {
+    const blob = new Blob([JSON.stringify(recs)], { type: 'application/json' });
+    if (driveFileId) {
+      // Update existing
+      await fetch(`https://www.googleapis.com/upload/drive/v3/files/${driveFileId}?uploadType=media`, {
+        method: 'PATCH',
+        headers: { Authorization: `Bearer ${driveToken}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(recs)
+      });
+    } else {
+      // Create new in appDataFolder
+      const meta = { name: DRIVE_FILE_NAME, parents: ['appDataFolder'] };
+      const form = new FormData();
+      form.append('metadata', new Blob([JSON.stringify(meta)], { type: 'application/json' }));
+      form.append('file', blob);
+      const res = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', {
+        method: 'POST', headers: { Authorization: `Bearer ${driveToken}` }, body: form
+      });
+      const d = await res.json();
+      driveFileId = d.id;
+    }
+    saveLocal(); // also keep local as fallback
+    setSyncStatus('synced', 'Synced with Google Drive');
+  } catch (e) {
+    console.error('Drive save error:', e);
+    setSyncStatus('error', 'Drive save failed — saved locally');
+    saveLocal();
+  }
+}
+
+function debouncedSave() {
+  clearTimeout(syncTimeout);
+  syncTimeout = setTimeout(() => { usingDrive ? saveToDrive() : saveLocal(); }, 800);
+}
+
+// ── LOCAL STORAGE ─────────────────────────────────────────────────────────────
+function loadLocal() {
+  try { recs = JSON.parse(localStorage.getItem('recs_v3') || '[]'); } catch { recs = []; }
+  if (!usingDrive) setSyncStatus('no-drive', 'Local storage only — Drive not connected');
+  renderCards();
+}
+function saveLocal() { localStorage.setItem('recs_v3', JSON.stringify(recs)); }
+
+// ── SYNC STATUS ───────────────────────────────────────────────────────────────
+function setSyncStatus(state, msg) {
+  const bar = document.getElementById('sync-bar');
+  const lbl = document.getElementById('sync-label');
+  bar.className = '';
+  if (state === 'synced') bar.classList.add('synced');
+  else if (state === 'syncing') bar.classList.add('syncing');
+  else if (state === 'error') bar.classList.add('error');
+  lbl.textContent = msg;
+}
+
+// ── FILTERS & PILLS ───────────────────────────────────────────────────────────
+function buildTypePills() {
+  document.getElementById('type-pills').innerHTML = TYPES.map(t =>
+    `<button class="pill${filterType===t.k?' active':''}" onclick="setType('${t.k}')">${t.label}</button>`
+  ).join('');
+}
+function setType(k) { filterType = k; buildTypePills(); renderCards(); }
+function toggleShowDone() {
+  showDone = !showDone;
+  document.getElementById('show-done-btn').classList.toggle('active', showDone);
+  renderCards();
+}
+
+// ── RENDER ────────────────────────────────────────────────────────────────────
+function renderCards() {
+  const sort = document.getElementById('sort-sel').value;
+  let list = recs.filter(r => {
+    if (!showDone && r.status === 'done') return false;
+    if (filterType !== 'all' && r.type !== filterType) return false;
+    return true;
+  });
+  list.sort((a,b) => {
+    if (sort==='newest') return b.date-a.date;
+    if (sort==='oldest') return a.date-b.date;
+    if (sort==='az') return a.title.localeCompare(b.title);
+    if (sort==='type') return a.type.localeCompare(b.type)||b.date-a.date;
+    return 0;
+  });
+  const total = recs.length, done = recs.filter(r=>r.status==='done').length;
+  document.getElementById('header-counts').textContent = `${total} saved · ${done} done`;
+  const grid = document.getElementById('rec-grid');
+  if (!list.length) {
+    const allDoneHidden = filterType==='all' && !showDone && done>0;
+    grid.innerHTML = `<div class="empty"><div class="empty-icon">${filterType==='all'?'✨':EMOJI[filterType]||'✨'}</div><h3>${allDoneHidden?'All caught up!':'Nothing here yet'}</h3><p>${allDoneHidden?`You have ${done} completed recommendation${done>1?'s':''}. Toggle "Show completed" above to see them.`:'Add your first recommendation using the button above.'}</p></div>`;
+    return;
+  }
+  grid.innerHTML = list.map(r => cardHTML(r)).join('');
+}
+
+function cardHTML(r) {
+  const dateStr = new Date(r.date).toLocaleDateString('en-AU',{day:'numeric',month:'short',year:'numeric'});
+  let imgHTML = r.image
+    ? `<div class="card-img-wrap"><img class="card-image" src="${esc(r.image)}" alt="" onerror="this.parentElement.outerHTML=\`<div class='card-image-placeholder' onclick='triggerUpload(&quot;${r.id}&quot;)'>${EMOJI[r.type]||'✨'}</div>\`" /><div class="upload-overlay" onclick="triggerUpload('${r.id}')"><span>Change image</span></div></div>`
+    : `<div class="card-image-placeholder" onclick="triggerUpload('${r.id}')" title="Click to upload image">${EMOJI[r.type]||'✨'}</div>`;
+
+  let extras = '';
+  if (r.rating) extras += `<span class="rating-badge">⭐ ${esc(r.rating)}</span>`;
+  if (r.streaming?.length) extras += r.streaming.map(s=>`<span class="streaming-badge">${esc(s)}</span>`).join('');
+  if (r.koboUrl) extras += `<a class="kobo-link" href="${esc(r.koboUrl)}" target="_blank">🛒 Kobo</a>`;
+  if (r.spotifyUrl) extras += `<a class="spotify-link" href="${esc(r.spotifyUrl)}" target="_blank">▶ Spotify</a>`;
+
+  const completedInfo = r.status==='done' ? `
+    ${r.completedDate?`<div class="card-sub" style="color:var(--green);font-size:11px">✓ Done ${esc(r.completedDate)}</div>`:''}
+    ${r.completedNotes?`<div class="card-notes" style="font-style:italic;border-left:2px solid var(--green);padding-left:8px;margin-top:2px">${esc(r.completedNotes)}</div>`:''}
+  ` : '';
+
+  return `<div class="rec-card${r.status==='done'?' is-done':''}" id="card-${r.id}">
+    ${r.status==='done'?'<div class="done-stamp">Done</div>':''}
+    ${imgHTML}
+    ${r.fetching?`<div class="fetching-bar"><span class="spin">⟳</span> Fetching details…</div>`:''}
+    <div class="card-body">
+      <div class="card-top">
+        <div><div class="card-title">${esc(r.title)}</div>${r.sub?`<div class="card-sub">${esc(r.sub)}</div>`:''}</div>
+        <span class="card-type-badge badge-${r.type}">${TYPE_LABELS[r.type]||r.type}</span>
+      </div>
+      ${r.by?`<div class="card-from">Recommended by ${esc(r.by)}</div>`:''}
+      ${extras?`<div class="extras-row">${extras}</div>`:''}
+      ${r.notes?`<div class="card-notes">${esc(r.notes)}</div>`:''}
+      ${completedInfo}
+      ${r.tags?.length?`<div class="card-tags">${r.tags.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div>`:''}
+    </div>
+    <div class="card-footer">
+      <div class="card-date">${dateStr}</div>
+      <div class="card-actions">
+        <button class="icon-btn${r.status==='done'?' done-active':''}" onclick="handleDone('${r.id}')" title="${r.status==='done'?'Undo':'Mark done'}">
+          <svg viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+        </button>
+        <button class="icon-btn" onclick="openEdit('${r.id}')" title="Edit">
+          <svg viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+        </button>
+        <button class="icon-btn del-btn" onclick="deleteRec('${r.id}')" title="Delete">
+          <svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4h6v2"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>`;
+}
+
+// ── ADD / EDIT ────────────────────────────────────────────────────────────────
+function onTypeChange() {
+  const t = document.getElementById('f-type').value;
+  document.getElementById('f-sub-label').textContent = SUB_LABELS[t] || 'Detail';
+}
+
+function openAddModal() {
+  editingId = null;
+  document.getElementById('form-title').textContent = 'Add recommendation';
+  document.getElementById('form-save-btn').textContent = 'Save & fetch details';
+  ['f-title','f-sub','f-by','f-tags','f-notes'].forEach(id => document.getElementById(id).value='');
+  document.getElementById('f-type').value = 'book';
+  onTypeChange();
+  openModal('form-modal');
+}
+
+function openEdit(id) {
+  const r = recs.find(x=>x.id===id); if (!r) return;
+  editingId = id;
+  document.getElementById('form-title').textContent = 'Edit recommendation';
+  document.getElementById('form-save-btn').textContent = 'Save changes';
+  document.getElementById('f-type').value = r.type;
+  document.getElementById('f-title').value = r.title;
+  document.getElementById('f-sub').value = r.sub||'';
+  document.getElementById('f-by').value = r.by||'';
+  document.getElementById('f-tags').value = (r.tags||[]).join(', ');
+  document.getElementById('f-notes').value = r.notes||'';
+  onTypeChange();
+  openModal('form-modal');
+}
+
+function saveRec() {
+  const title = document.getElementById('f-title').value.trim();
+  if (!title) { document.getElementById('f-title').focus(); return; }
+  const type = document.getElementById('f-type').value;
+  const tags = document.getElementById('f-tags').value.split(',').map(t=>t.trim()).filter(Boolean);
+
+  if (editingId) {
+    const r = recs.find(x=>x.id===editingId);
+    if (r) { r.type=type; r.title=title; r.sub=document.getElementById('f-sub').value.trim(); r.by=document.getElementById('f-by').value.trim(); r.tags=tags; r.notes=document.getElementById('f-notes').value.trim(); }
+    debouncedSave();
+    closeModal('form-modal');
+    renderCards();
+  } else {
+    const rec = { id: Date.now().toString(), type, title, sub: document.getElementById('f-sub').value.trim(), by: document.getElementById('f-by').value.trim(), tags, notes: document.getElementById('f-notes').value.trim(), status:'unseen', date:Date.now(), fetching:true };
+    recs.unshift(rec);
+    debouncedSave();
+    closeModal('form-modal');
+    renderCards();
+    fetchDetails(rec.id);
+  }
+}
+
+// ── DONE ──────────────────────────────────────────────────────────────────────
+function handleDone(id) {
+  const r = recs.find(x=>x.id===id); if (!r) return;
+  if (r.status === 'done') {
+    r.status='unseen'; r.completedDate=null; r.completedNotes=null;
+    debouncedSave(); renderCards();
+  } else {
+    completingId = id;
+    document.getElementById('done-desc').textContent = `You're marking "${r.title}" as completed. Add a date and any thoughts.`;
+    document.getElementById('c-date').value = new Date().toISOString().split('T')[0];
+    document.getElementById('c-notes').value = '';
+    openModal('done-modal');
+  }
+}
+
+function confirmDone() {
+  const r = recs.find(x=>x.id===completingId); if (!r) return;
+  r.status='done';
+  r.completedDate = document.getElementById('c-date').value || new Date().toLocaleDateString('en-AU');
+  r.completedNotes = document.getElementById('c-notes').value.trim();
+  debouncedSave(); closeModal('done-modal'); renderCards();
+}
+
+// ── DELETE ────────────────────────────────────────────────────────────────────
+function deleteRec(id) {
+  if (!confirm('Delete this recommendation?')) return;
+  recs = recs.filter(x=>x.id!==id);
+  debouncedSave(); renderCards();
+}
+
+// ── IMAGE UPLOAD ──────────────────────────────────────────────────────────────
+function triggerUpload(id) { uploadingId=id; document.getElementById('img-upload').click(); }
+function handleImgUpload(e) {
+  const file = e.target.files[0]; if (!file||!uploadingId) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    const r = recs.find(x=>x.id===uploadingId);
+    if (r) { r.image=ev.target.result; debouncedSave(); renderCards(); }
+    uploadingId=null;
+  };
+  reader.readAsDataURL(file);
+  e.target.value='';
+}
+
+// ── CLAUDE API FETCH ──────────────────────────────────────────────────────────
+async function fetchDetails(id) {
+  const r = recs.find(x=>x.id===id); if (!r) return;
+  const prompts = {
+    book: `For the book "${r.title}"${r.sub?` by ${r.sub}`:''}, search and return JSON only (no markdown):
+{"image":"direct URL to book cover from Open Library (https://covers.openlibrary.org/b/isbn/ISBN-L.jpg) or Google Books","rating":"X.X/5 Goodreads rating or empty","koboUrl":"https://www.kobo.com/au/en/search?query=ENCODED+TITLE+AUTHOR"}`,
+    film: `For the film "${r.title}"${r.sub?` directed by ${r.sub}`:''}, search and return JSON only (no markdown):
+{"image":"direct URL to a film poster or promotional image","rating":"X.X/10 IMDb","streaming":["list","of","Australian","streaming","services","actually","available","now"]}`,
+    tv: `For the TV show "${r.title}"${r.sub?` (${r.sub})`:''}, search and return JSON only (no markdown):
+{"image":"direct URL to show poster","rating":"X.X/10 IMDb","streaming":["Australian streaming services where it actually streams now e.g. Netflix, Stan, Binge, Prime Video, Apple TV+, Disney+, Paramount+, ABC iview, SBS On Demand"]}`,
+    music: `For the music/album/artist "${r.title}"${r.sub?` by ${r.sub}`:''}, search and return JSON only (no markdown):
+{"image":"direct URL to album art or artist image","spotifyUrl":"https://open.spotify.com/search/ENCODED_QUERY"}`,
+    food: `For the food venue or restaurant "${r.title}"${r.sub?` in ${r.sub}`:''}, search and return JSON only (no markdown):
+{"image":"direct URL to a suitable food or restaurant image from a free source","rating":"X.X/5 Google or OpenStreetMap rating or empty"}`,
+    travel: `For the travel destination "${r.title}"${r.sub?` (${r.sub})`:''}, search and return JSON only (no markdown):
+{"image":"direct URL to a travel/landscape image of this destination from a free image source"}`,
+    other: `For "${r.title}"${r.sub?` (${r.sub})`:''}, search and return JSON only (no markdown):
+{"image":"direct URL to a suitable representative image from a free image source"}`
+  };
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method:'POST',
+      headers:{'Content-Type':'application/json','x-api-key':anthropicKey,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+      body: JSON.stringify({ model:'claude-sonnet-4-20250514', max_tokens:600, tools:[{type:'web_search_20250305',name:'web_search'}], messages:[{role:'user',content:prompts[r.type]||prompts.other}] })
+    });
+    if (res.status===401) { localStorage.removeItem('anthropic_key'); alert('Anthropic API key is invalid. Please reload.'); throw new Error('401'); }
+    const data = await res.json();
+    const text = data.content.filter(b=>b.type==='text').map(b=>b.text).join('');
+    const json = JSON.parse(text.replace(/```json|```/g,'').trim());
+    const rec = recs.find(x=>x.id===id); if (!rec) return;
+    rec.fetching=false;
+    if (json.image) rec.image=json.image;
+    if (json.rating) rec.rating=json.rating;
+    if (json.streaming?.length) rec.streaming=json.streaming;
+    if (json.koboUrl) rec.koboUrl=json.koboUrl;
+    if (json.spotifyUrl) rec.spotifyUrl=json.spotifyUrl;
+    debouncedSave(); renderCards();
+  } catch(e) {
+    console.error('fetchDetails error:',e);
+    const rec=recs.find(x=>x.id===id);
+    if (rec) { rec.fetching=false; debouncedSave(); renderCards(); }
+  }
+}
+
+// ── MODAL HELPERS ─────────────────────────────────────────────────────────────
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+function closeFormIfOutside(e) { if (e.target===e.currentTarget) closeModal(e.currentTarget.id); }
+document.addEventListener('keydown', e => { if(e.key==='Escape'){closeModal('form-modal');closeModal('done-modal');closeModal('gdrive-help-modal');} });
+function esc(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+init();
+</script>
+</body>
+</html>
